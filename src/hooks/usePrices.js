@@ -3,9 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fetchTodayAndTomorrow, getCheapestWindow } from '../services/electricityApi';
 import { fetchGridTariffs, applyTariffs } from '../services/tariffApi';
 
-const CACHE_KEY = 'price_cache';
 const TARIFF_CACHE_KEY = 'tariff_cache';
-const CACHE_TTL = 30 * 60 * 1000;   // 30 min for spot prices
 const TARIFF_TTL = 24 * 60 * 60 * 1000; // 24 hours for tariffs (they rarely change)
 
 export function usePrices(priceArea = 'DK1', operatorGln = null) {
@@ -39,25 +37,8 @@ export function usePrices(priceArea = 'DK1', operatorGln = null) {
     setError(null);
 
     try {
-      const cacheKey = `${CACHE_KEY}_${priceArea}`;
-      let spotData = null;
-
-      if (!forceRefresh) {
-        const cached = await AsyncStorage.getItem(cacheKey);
-        if (cached) {
-          const { data, timestamp } = JSON.parse(cached);
-          if (Date.now() - timestamp < CACHE_TTL) {
-            spotData = data;
-            setLastUpdated(new Date(timestamp));
-          }
-        }
-      }
-
-      if (!spotData) {
-        spotData = await fetchTodayAndTomorrow(priceArea);
-        setLastUpdated(new Date());
-        await AsyncStorage.setItem(cacheKey, JSON.stringify({ data: spotData, timestamp: Date.now() }));
-      }
+      const spotData = await fetchTodayAndTomorrow(priceArea, forceRefresh);
+      setLastUpdated(new Date(spotData.timestamp));
 
       // Apply grid tariffs if operator is selected
       const tariffs = await loadTariffs(operatorGln);
